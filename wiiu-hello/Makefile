@@ -17,3 +17,6 @@ all: $(TARGET).wuhb
 $(TARGET).elf: $(OFILES)
 
 include $(DEVKITPRO)/wut/share/wut_rules
+
+# Keep the RPX and ELF so they can be uploaded (make would otherwise delete them as intermediates).
+.PRECIOUS: $(TARGET).rpx $(TARGET).elf
