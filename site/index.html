@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinnamon Wii U Patcher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#111214; --panel:#1b1d21; --line:#33363d; --text:#e8e8e8; --dim:#9a9fa8; --yellow:#ffd23f; --red:#ff6b6b; --green:#7bd88f; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"Press Start 2P", monospace; font-size:12px; line-height:1.8; }
+  main { max-width:760px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:20px; margin:0 0 6px; color:var(--yellow); }
+  .sub { color:var(--dim); font-size:10px; margin-bottom:28px; }
+  fieldset { border:2px solid var(--line); background:var(--panel); padding:16px 18px; margin:0 0 18px; }
+  legend { color:var(--yellow); padding:0 8px; }
+  label { display:block; cursor:pointer; margin:6px 0; }
+  input[type=radio] { accent-color: var(--yellow); margin-right:8px; }
+  select, input[type=file] { font:inherit; font-size:11px; background:#0c0d0f; color:var(--text); border:2px solid var(--line); padding:8px; width:100%; }
+  .hint { color:var(--dim); font-size:10px; margin-top:8px; }
+  #files { white-space:pre-wrap; font-size:10px; color:var(--dim); max-height:140px; overflow:auto; margin-top:8px; }
+  .out { font-size:10px; color:var(--dim); }
+  .out b { color:var(--text); font-weight:normal; }
+  button#go { display:block; width:100%; margin:22px 0 10px; padding:18px; font:inherit; font-size:14px; background:var(--yellow); color:#111; border:0; cursor:not-allowed; opacity:.55; }
+  #status { border:2px solid var(--line); background:#0c0d0f; padding:12px 14px; min-height:64px; font-size:10px; white-space:pre-wrap; }
+  #status.err { border-color:var(--red); color:var(--red); }
+  #status.ok { border-color:var(--green); color:var(--green); }
+  footer { margin-top:30px; color:var(--dim); font-size:9px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CINNAMON WII U</h1>
+  <div class="sub">Patcher for UNDERTALE and DELTARUNE. Your game files stay on this device.</div>
+
+  <fieldset>
+    <legend>1. Game</legend>
+    <label><input type="radio" name="game" value="UNDERTALE" checked> UNDERTALE</label>
+    <label><input type="radio" name="game" value="DELTARUNE"> DELTARUNE</label>
+    <label><input type="radio" name="game" value="Other"> Other GameMaker game</label>
+    <div id="chapterRow" style="display:none; margin-top:10px;">
+      <select id="chapter">
+        <option value="1">Chapter 1</option><option value="2">Chapter 2</option><option value="3">Chapter 3</option>
+        <option value="4">Chapter 4</option><option value="5">Chapter 5</option>
+      </select>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>2. Platform</legend>
+    <label><input type="radio" name="platform" value="wiiu" checked> Nintendo Wii U (.wuhb)</label>
+    <div class="hint">Wii U is the only platform for now.</div>
+  </fieldset>
+
+  <fieldset>
+    <legend>3. Game folder</legend>
+    <input type="file" id="folder" webkitdirectory directory multiple>
+    <div class="hint">Select the folder that contains data.win and the game's audio and assets.</div>
+    <div id="files"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>4. Output</legend>
+    <div class="out">File name: <b id="outName">Cinnamon-UNDERTALE.wuhb</b></div>
+    <div class="out">Detected data.win: <b id="detected">none</b></div>
+  </fieldset>
+
+  <button id="go" disabled>PREPROCESS</button>
+  <div id="status">Select your game folder to begin.</div>
+
+  <footer>Cinnamon Wii U is a fork of Cinnamon (Project Sunshine). Not affiliated with Nintendo, Toby Fox or Team Cherry.</footer>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const status = $("status");
+  const go = $("go");
+  let dataWinFile = null;
+
+  function setStatus(msg, kind) {
+    status.textContent = msg;
+    status.className = kind || "";
+  }
+
+  function selectedGame() {
+    return document.querySelector("input[name=game]:checked").value;
+  }
+
+  function outputName() {
+    const g = selectedGame();
+    if (g === "UNDERTALE") return "Cinnamon-UNDERTALE.wuhb";
+    if (g === "DELTARUNE") return `Cinnamon-DELTARUNE-Chapter-${$("chapter").value}.wuhb`;
+    return "Cinnamon-<detected-game-name>.wuhb";
+  }
+
+  function refresh() {
+    $("chapterRow").style.display = selectedGame() === "DELTARUNE" ? "block" : "none";
+    $("outName").textContent = outputName();
+  }
+
+  document.querySelectorAll("input[name=game]").forEach(r => r.addEventListener("change", refresh));
+  $("chapter").addEventListener("change", refresh);
+
+  // Reads only the first 4 bytes to check for the GameMaker FORM container header.
+  async function hasFormHeader(file) {
+    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    return String.fromCharCode(...head) === "FORM";
+  }
+
+  $("folder").addEventListener("change", async (event) => {
+    const files = Array.from(event.target.files || []);
+    dataWinFile = null;
+    go.disabled = true;
+    $("detected").textContent = "none";
+
+    const relPaths = files.map(f => f.webkitRelativePath || f.name);
+    const top = relPaths.length ? relPaths[0].split("/")[0] : "";
+    $("files").textContent = `${files.length} files in "${top}"`;
+
+    // Only look at data.win at the top level of the chosen folder.
+    dataWinFile = files.find(f => {
+      const parts = (f.webkitRelativePath || f.name).split("/");
+      return parts.length === 2 && parts[1].toLowerCase() === "data.win";
+    }) || null;
+
+    if (!dataWinFile) {
+      setStatus('No data.win found in this folder. Select the folder that contains data.win directly.', "err");
+      return;
+    }
+
+    $("detected").textContent = `${dataWinFile.name} (${(dataWinFile.size / 1024 / 1024).toFixed(1)} MB)`;
+    if (!(await hasFormHeader(dataWinFile))) {
+      setStatus("data.win does not start with a GameMaker FORM header, so it cannot be a GameMaker data file.", "err");
+      dataWinFile = null;
+      return;
+    }
+
+    setStatus("GameMaker data.win found. Game-specific detection (chapter and profile) is not implemented yet.", "ok");
+    go.disabled = false;
+    go.style.cursor = "pointer";
+    go.style.opacity = "1";
+  });
+
+  go.addEventListener("click", () => {
+    // Packaging needs the Wii U runner (RPX) and devkitPro's wuhbtool, neither of which is built yet.
+    setStatus(
+      "Preprocessing is not available yet.\n" +
+      "The Wii U runner (RPX) has not been built, and wuhbtool (devkitPro) is required to create the .wuhb file.\n" +
+      "No file was created.",
+      "err"
+    );
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>

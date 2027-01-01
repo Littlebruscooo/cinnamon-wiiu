@@ -30,3 +30,14 @@ Base: Project-Sunshine-Native/cinnamon-runner @ 04dd5cb (2026-12-31), AGPL-3.0.
 1. Read Nightkingale/WUHB-Packager to confirm the WUHB container format.
 2. Decide whether the Wii U backend is written fresh against wut/GX2 or ported from the Wii backend.
 3. Get a devkitPro/wut build environment reachable from the sandbox, or build in CI.
+
+## WUHB-Packager (Nightkingale, MIT) — read
+- `source/main.py` is a Tkinter GUI that shells out to devkitPro's `wuhbtool`. It does not build the WUHB container itself.
+- Command shape: `wuhbtool <app.rpx> <out.wuhb> [--content=DIR] [--name=] [--short-name=] [--author=] [--icon=] [--tv-image=] [--drc-image=]`.
+- Image sizes: icon 128x128, TV splash 1280x720, GamePad splash 854x480 (other sizes are resized).
+- `wuhbtool` is located via `$DEVKITPRO/tools/bin/wuhbtool` on Linux, or the devkitPro installer registry key on Windows.
+- Consequence: valid `.wuhb` output requires devkitPro's `wuhbtool`, so it cannot be produced in this sandbox. Writing a replacement packer from memory would not be a validated WUHB, so it is not attempted.
+
+## Stage 2 attempt status
+- devkitPro apt (apt.devkitpro.org) and Docker Hub are blocked by the sandbox proxy, so wut/devkitPPC cannot be installed here.
+- Patcher page: `site/index.html` (static, no backend). It selects the game folder, checks for a top-level data.win with a GameMaker `FORM` header, and shows the output name. The preprocess button reports that packaging is unavailable and creates no file.
