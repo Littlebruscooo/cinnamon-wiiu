@@ -14,6 +14,8 @@ vpath %.c src
 
 all: $(TARGET).wuhb
 
+$(TARGET).elf: $(OFILES)
+
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
