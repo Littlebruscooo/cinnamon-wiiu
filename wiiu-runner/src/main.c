@@ -26,6 +26,7 @@ static uint32_t le32(const uint8_t* p) {
 typedef struct {
     int found;
     int isForm;
+    int parsed;
     uint32_t fileSize;
     uint32_t formSize;
     char tags[MAX_TAGS][5];
@@ -116,6 +117,7 @@ static void drawScreen(OSScreenID screen, const LoadResult* r) {
             putLine(screen, 6 + i, line);
         }
     }
+    putLine(screen, 19, r->parsed ? "parser: OK" : "parser: not loaded");
     putLine(screen, 21, "Press HOME to exit.");
     OSScreenFlipBuffersEx(screen);
 }
@@ -138,10 +140,17 @@ int main(int argc, char **argv) {
         OSScreenEnableEx(screens[s], TRUE);
     }
 
+    // Show a loading message before the slow part, so a long load is visible.
+    for (int s = 0; s < 2; s++) {
+        OSScreenClearBufferEx(screens[s], 0x101418FF);
+        putLine(screens[s], 10, "Loading data.win...");
+        OSScreenFlipBuffersEx(screens[s]);
+    }
+
     LoadResult result;
     loadDataWin(&result);
     int parsed = result.isForm ? parseGame() : 0;
-    (void) parsed;
+    result.parsed = parsed;
 
     while (1) {
         ProcUIStatus procStatus = ProcUIProcessMessages(FALSE);
