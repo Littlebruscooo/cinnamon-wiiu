@@ -3057,7 +3057,7 @@ DataWin* DataWin_parse(const char* filePath, DataWinParserOptions options) {
     FILE* file = fopen(filePath, "rb");
     if (!file) {
         logError("Failed to open file: %s\n", filePath);
-        exit(1);
+        return NULL; // Wii U build: report failure to the caller instead of exiting.
     }
 
     // Use a large read buffer to reduce the number of physical reads
@@ -3072,7 +3072,7 @@ DataWin* DataWin_parse(const char* filePath, DataWinParserOptions options) {
     if (0 >= fileSizeRaw) {
         logError("Invalid file size: %ld\n", fileSizeRaw);
         fclose(file);
-        exit(1);
+        return NULL; // Wii U build: report failure to the caller instead of exiting.
     }
     size_t fileSize = (size_t) fileSizeRaw;
 
