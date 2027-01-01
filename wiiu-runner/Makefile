@@ -8,7 +8,7 @@ APP_NAME      := Cinnamon Wii U
 APP_SHORTNAME := Cinnamon
 APP_AUTHOR    := Cinnamon Wii U
 
-OFILES := main.o data_win.o binary_reader.o log.o
+OFILES := main.o wiiu_log.o data_win.o binary_reader.o log.o stb_ds_impl.o
 vpath %.c src core
 
 all: $(TARGET).wuhb
