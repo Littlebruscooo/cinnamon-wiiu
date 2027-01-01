@@ -9,4 +9,6 @@ APP_NAME      := Cinnamon Wii U Smoke Test
 APP_SHORTNAME := CinnamonSmoke
 APP_AUTHOR    := Cinnamon Wii U
 
+all: $(TARGET).wuhb
+
 include $(DEVKITPRO)/wut/share/wut_rules
