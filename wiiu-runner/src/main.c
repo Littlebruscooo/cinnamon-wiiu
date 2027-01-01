@@ -13,6 +13,16 @@
 
 #define DATA_WIN_PATH "fs:/vol/external01/cinnamon/data.win"
 #define MAX_TAGS 64
+#define LOG_PATH "fs:/vol/external01/cinnamon/runner.log"
+
+// Appends a line to the SD card log so we can see how far startup gets on hardware.
+static void logStep(const char* text) {
+    FILE* f = fopen(LOG_PATH, "a");
+    if (f) {
+        fprintf(f, "%s\n", text);
+        fclose(f);
+    }
+}
 
 static void SaveCallback(void) {
     OSSavesDone_ReadyToRelease();
@@ -126,8 +136,11 @@ int main(int argc, char **argv) {
     (void) argc;
     (void) argv;
 
+    logStep("main: start");
     ProcUIInit(&SaveCallback);
+    logStep("main: ProcUI ok");
     OSScreenInit();
+    logStep("main: OSScreen ok");
 
     OSScreenID screens[2] = { SCREEN_TV, SCREEN_DRC };
     for (int s = 0; s < 2; s++) {
@@ -139,6 +152,7 @@ int main(int argc, char **argv) {
         OSScreenSetBufferEx(screens[s], buffer);
         OSScreenEnableEx(screens[s], TRUE);
     }
+    logStep("main: screens ok");
 
     // Show a loading message before the slow part, so a long load is visible.
     for (int s = 0; s < 2; s++) {
@@ -148,10 +162,14 @@ int main(int argc, char **argv) {
     }
 
     LoadResult result;
+    logStep("main: loading data.win");
     loadDataWin(&result);
+    logStep("main: data.win read");
     int parsed = result.isForm ? parseGame() : 0;
     result.parsed = parsed;
+    logStep(parsed ? "main: parse ok" : "main: parse not ok");
 
+    logStep("main: entering loop");
     while (1) {
         ProcUIStatus procStatus = ProcUIProcessMessages(FALSE);
         if (procStatus == PROCUI_STATUS_EXITING) {
