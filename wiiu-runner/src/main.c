@@ -1,7 +1,7 @@
 // Cinnamon Wii U, stage 2: first runnable app.
 // Shows a square on the TV and the GamePad, moved with the controller.
 // Press HOME to exit. No GameMaker code yet.
-#include <coreinit/memheap.h>
+#include <coreinit/memdefaultheap.h>
 #include <coreinit/foreground.h>
 #include <coreinit/screen.h>
 #include <proc_ui/procui.h>
