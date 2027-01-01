@@ -1,23 +1,108 @@
-// Cinnamon Wii U, stage 2: first runnable app.
-// Shows a square on the TV and the GamePad, moved with the controller.
-// Press HOME to exit. No GameMaker code yet.
-#include <coreinit/memdefaultheap.h>
+// Cinnamon Wii U, stage 2b: GameMaker data file loader (no game code yet).
+// Looks for data.win on the SD card and lists the chunks in its FORM container.
+// Press HOME to exit.
 #include <coreinit/foreground.h>
+#include <coreinit/memdefaultheap.h>
 #include <coreinit/screen.h>
 #include <proc_ui/procui.h>
 #include <vpad/input.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#define DATA_WIN_PATH "fs:/vol/external01/cinnamon/data.win"
+#define MAX_TAGS 64
 
 static void SaveCallback(void) {
     OSSavesDone_ReadyToRelease();
 }
 
-static void fillRect(OSScreenID screen, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t colour) {
-    for (int32_t j = 0; j < h; j++) {
-        for (int32_t i = 0; i < w; i++) {
-            OSScreenPutPixelEx(screen, (uint32_t) (x + i), (uint32_t) (y + j), colour);
+static uint32_t be32(const uint8_t* p) {
+    return ((uint32_t) p[0] << 24) | ((uint32_t) p[1] << 16) | ((uint32_t) p[2] << 8) | (uint32_t) p[3];
+}
+
+typedef struct {
+    int found;
+    int isForm;
+    uint32_t fileSize;
+    uint32_t formSize;
+    char tags[MAX_TAGS][5];
+    uint32_t tagSizes[MAX_TAGS];
+    int tagCount;
+    char error[96];
+} LoadResult;
+
+// Reads the FORM header and walks the chunk list without loading the whole file.
+static void loadDataWin(LoadResult* out) {
+    memset(out, 0, sizeof(*out));
+    FILE* f = fopen(DATA_WIN_PATH, "rb");
+    if (!f) {
+        snprintf(out->error, sizeof(out->error), "not found: %s", DATA_WIN_PATH);
+        return;
+    }
+    out->found = 1;
+
+    fseek(f, 0, SEEK_END);
+    out->fileSize = (uint32_t) ftell(f);
+    fseek(f, 0, SEEK_SET);
+
+    uint8_t header[8];
+    if (fread(header, 1, 8, f) != 8) {
+        snprintf(out->error, sizeof(out->error), "file too short");
+        fclose(f);
+        return;
+    }
+    if (memcmp(header, "FORM", 4) != 0) {
+        snprintf(out->error, sizeof(out->error), "not a FORM (GameMaker) file");
+        fclose(f);
+        return;
+    }
+    out->isForm = 1;
+    out->formSize = be32(header + 4);
+
+    uint32_t pos = 8;
+    uint32_t end = 8 + out->formSize;
+    if (end > out->fileSize) end = out->fileSize;
+
+    while (pos + 8 <= end && out->tagCount < MAX_TAGS) {
+        uint8_t chunk[8];
+        fseek(f, (long) pos, SEEK_SET);
+        if (fread(chunk, 1, 8, f) != 8) break;
+        memcpy(out->tags[out->tagCount], chunk, 4);
+        out->tags[out->tagCount][4] = '\0';
+        out->tagSizes[out->tagCount] = be32(chunk + 4);
+        out->tagCount++;
+        pos += 8 + out->tagSizes[out->tagCount - 1];
+    }
+
+    fclose(f);
+}
+
+static void putLine(OSScreenID screen, uint32_t row, const char* text) {
+    OSScreenPutFontEx(screen, 0, row, text);
+}
+
+static void drawScreen(OSScreenID screen, const LoadResult* r) {
+    char line[128];
+    OSScreenClearBufferEx(screen, 0x101418FF);
+
+    putLine(screen, 0, "CINNAMON WII U - DATA LOADER");
+    putLine(screen, 2, r->found ? "data.win: found" : "data.win: missing");
+
+    if (r->error[0]) {
+        putLine(screen, 3, r->error);
+    }
+    if (r->isForm) {
+        snprintf(line, sizeof(line), "size: %u bytes  FORM: %u", (unsigned) r->fileSize, (unsigned) r->formSize);
+        putLine(screen, 3, line);
+        putLine(screen, 5, "chunks:");
+        for (int i = 0; i < r->tagCount && i < 14; i++) {
+            snprintf(line, sizeof(line), "  %s  %u bytes", r->tags[i], (unsigned) r->tagSizes[i]);
+            putLine(screen, 6 + i, line);
         }
     }
+    putLine(screen, 21, "Press HOME to exit.");
+    OSScreenFlipBuffersEx(screen);
 }
 
 int main(int argc, char **argv) {
@@ -38,31 +123,16 @@ int main(int argc, char **argv) {
         OSScreenEnableEx(screens[s], TRUE);
     }
 
-    int32_t x = 200;
-    int32_t y = 150;
-    VPADStatus status;
-    VPADReadError error;
+    LoadResult result;
+    loadDataWin(&result);
 
     while (1) {
         ProcUIStatus procStatus = ProcUIProcessMessages(FALSE);
         if (procStatus == PROCUI_STATUS_EXITING) {
             break;
         }
-
-        VPADRead(VPAD_CHAN_0, &status, 1, &error);
-        if (error == VPAD_READ_SUCCESS) {
-            if (status.hold & VPAD_BUTTON_LEFT)  x -= 4;
-            if (status.hold & VPAD_BUTTON_RIGHT) x += 4;
-            if (status.hold & VPAD_BUTTON_UP)    y -= 4;
-            if (status.hold & VPAD_BUTTON_DOWN)  y += 4;
-            if (x < 0) x = 0;
-            if (y < 0) y = 0;
-        }
-
         for (int s = 0; s < 2; s++) {
-            OSScreenClearBufferEx(screens[s], 0x1A1C20FF);
-            fillRect(screens[s], x, y, 60, 60, 0xFFD23FFF);
-            OSScreenFlipBuffersEx(screens[s]);
+            drawScreen(screens[s], &result);
         }
     }
 
