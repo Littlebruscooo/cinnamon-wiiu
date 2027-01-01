@@ -5,6 +5,9 @@ on:
     branches: [wiiu-smoke-test]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,8 +17,19 @@ jobs:
       - name: Build RPX and WUHB
         run: CPATH="$DEVKITPRO/wut/include" make -C wiiu-hello LD="$DEVKITPPC/bin/powerpc-eabi-gcc" LDFLAGS="-specs=$DEVKITPRO/wut/share/wut.specs" LIBPATHS="-L$DEVKITPRO/wut/lib" LIBS="-lwut"
       - name: Show outputs
-        run: ls -la wiiu-hello/*.wuhb
+        run: ls -la wiiu-hello/*.wuhb wiiu-hello/*.rpx 2>/dev/null || ls -la wiiu-hello
       - uses: actions/upload-artifact@v4
         with:
-          name: cinnamon-smoke-wuhb
-          path: wiiu-hello/*.wuhb
+          name: cinnamon-smoke
+          path: |
+            wiiu-hello/cinnamon-smoke.rpx
+            wiiu-hello/cinnamon-smoke.wuhb
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: smoke-latest
+          name: Wii U smoke test (latest build)
+          prerelease: true
+          files: |
+            wiiu-hello/cinnamon-smoke.rpx
+            wiiu-hello/cinnamon-smoke.wuhb
