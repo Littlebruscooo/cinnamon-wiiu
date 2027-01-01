@@ -124,7 +124,7 @@ static void drawScreen(OSScreenID screen, const LoadResult* r) {
         putLine(screen, 4, line);
         snprintf(line, sizeof(line), "rooms %u  objects %u  sprites %u",
                  (unsigned) gGame->room.count, (unsigned) gGame->objt.count, (unsigned) gGame->sprt.count);
-        putLine(screen, 20, line);
+        putLine(screen, 17, line);
         snprintf(line, sizeof(line), "textures %u  audio %u",
                  (unsigned) gGame->txtr.count, (unsigned) gGame->audo.count);
         putLine(screen, 18, line);
@@ -133,7 +133,7 @@ static void drawScreen(OSScreenID screen, const LoadResult* r) {
         snprintf(line, sizeof(line), "size: %u bytes  FORM: %u", (unsigned) r->fileSize, (unsigned) r->formSize);
         putLine(screen, 3, line);
         putLine(screen, 5, "chunks:");
-        for (int i = 0; i < r->tagCount && i < 14; i++) {
+        for (int i = 0; i < r->tagCount && i < 10; i++) {
             snprintf(line, sizeof(line), "  %s  %u bytes", r->tags[i], (unsigned) r->tagSizes[i]);
             putLine(screen, 6 + i, line);
         }
