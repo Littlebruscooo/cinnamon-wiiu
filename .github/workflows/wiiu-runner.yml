@@ -1,0 +1,21 @@
+name: Cinnamon Wii U runner build
+
+on:
+  push:
+    branches: [wiiu-runner]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitppc:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build RPX and WUHB
+        run: CPATH="$DEVKITPRO/wut/include" make -C wiiu-runner LD="$DEVKITPPC/bin/powerpc-eabi-gcc" LDFLAGS="-specs=$DEVKITPRO/wut/share/wut.specs" LIBPATHS="-L$DEVKITPRO/wut/lib" LIBS="-lwut"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cinnamon-wiiu-runner
+          path: |
+            wiiu-runner/cinnamon-wiiu.rpx
+            wiiu-runner/cinnamon-wiiu.wuhb
