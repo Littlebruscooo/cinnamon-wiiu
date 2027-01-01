@@ -14,7 +14,7 @@ jobs:
       - name: Build RPX and WUHB
         run: CPATH="$DEVKITPRO/wut/include" make -C wiiu-hello LD="$DEVKITPPC/bin/powerpc-eabi-gcc" LDFLAGS="-specs=$DEVKITPRO/wut/share/wut.specs" LIBPATHS="-L$DEVKITPRO/wut/lib" LIBS="-lwut"
       - name: Show outputs
-        run: ls -la wiiu-hello/*.rpx wiiu-hello/*.wuhb
+        run: ls -la wiiu-hello/*.wuhb
       - uses: actions/upload-artifact@v4
         with:
           name: cinnamon-smoke-wuhb
