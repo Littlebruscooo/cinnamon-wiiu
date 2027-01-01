@@ -9,6 +9,12 @@ APP_NAME      := Cinnamon Wii U Smoke Test
 APP_SHORTNAME := CinnamonSmoke
 APP_AUTHOR    := Cinnamon Wii U
 
+OFILES := main.o
+vpath %.c src
+
 all: $(TARGET).wuhb
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
 
 include $(DEVKITPRO)/wut/share/wut_rules
