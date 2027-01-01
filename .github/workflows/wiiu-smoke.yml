@@ -25,11 +25,19 @@ jobs:
             wiiu-hello/cinnamon-smoke.rpx
             wiiu-hello/cinnamon-smoke.wuhb
       - name: Publish release assets
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: smoke-latest
-          name: Wii U smoke test (latest build)
-          prerelease: true
-          files: |
-            wiiu-hello/cinnamon-smoke.rpx
-            wiiu-hello/cinnamon-smoke.wuhb
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: smoke-latest
+        run: |
+          set -e
+          api="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          curl -sf -X DELETE -H "Authorization: Bearer $GH_TOKEN" "$api/releases/tags/$TAG" || true
+          curl -sf -X DELETE -H "Authorization: Bearer $GH_TOKEN" "$api/git/refs/tags/$TAG" || true
+          rel=$(curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$api/releases" -d "{\"tag_name\":\"$TAG\",\"name\":\"Wii U smoke test (latest build)\",\"prerelease\":true,\"target_commitish\":\"$GITHUB_SHA\"}")
+          upload=$(echo "$rel" | python3 -c 'import sys,json;print(json.load(sys.stdin)["upload_url"].split("{")[0])')
+          for f in wiiu-hello/cinnamon-smoke.rpx wiiu-hello/cinnamon-smoke.wuhb; do
+            curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" "$upload?name=$(basename $f)" > /dev/null
+          done
+          echo "Published $TAG"
