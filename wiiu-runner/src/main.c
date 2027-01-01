@@ -17,8 +17,9 @@ static void SaveCallback(void) {
     OSSavesDone_ReadyToRelease();
 }
 
-static uint32_t be32(const uint8_t* p) {
-    return ((uint32_t) p[0] << 24) | ((uint32_t) p[1] << 16) | ((uint32_t) p[2] << 8) | (uint32_t) p[3];
+// GameMaker data.win stores its sizes little-endian.
+static uint32_t le32(const uint8_t* p) {
+    return (uint32_t) p[0] | ((uint32_t) p[1] << 8) | ((uint32_t) p[2] << 16) | ((uint32_t) p[3] << 24);
 }
 
 typedef struct {
@@ -58,7 +59,7 @@ static void loadDataWin(LoadResult* out) {
         return;
     }
     out->isForm = 1;
-    out->formSize = be32(header + 4);
+    out->formSize = le32(header + 4);
 
     uint32_t pos = 8;
     uint32_t end = 8 + out->formSize;
@@ -70,7 +71,7 @@ static void loadDataWin(LoadResult* out) {
         if (fread(chunk, 1, 8, f) != 8) break;
         memcpy(out->tags[out->tagCount], chunk, 4);
         out->tags[out->tagCount][4] = '\0';
-        out->tagSizes[out->tagCount] = be32(chunk + 4);
+        out->tagSizes[out->tagCount] = le32(chunk + 4);
         out->tagCount++;
         pos += 8 + out->tagSizes[out->tagCount - 1];
     }
