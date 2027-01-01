@@ -4,6 +4,7 @@
 #include <coreinit/foreground.h>
 #include <coreinit/memdefaultheap.h>
 #include <coreinit/screen.h>
+#include "data_win.h"
 #include <proc_ui/procui.h>
 #include <vpad/input.h>
 #include <stdint.h>
@@ -79,6 +80,19 @@ static void loadDataWin(LoadResult* out) {
     fclose(f);
 }
 
+// Parses the whole data.win with the upstream Cinnamon parser.
+static int parseGame(void) {
+    DataWinParserOptions options;
+    memset(&options, 0, sizeof(options));
+    options.loadType = DATAWINLOADTYPE_LOAD_IN_MEMORY_AHEAD_OF_TIME;
+    DataWin* dw = DataWin_parse(DATA_WIN_PATH, options);
+    if (!dw) {
+        return 0;
+    }
+    DataWin_free(dw);
+    return 1;
+}
+
 static void putLine(OSScreenID screen, uint32_t row, const char* text) {
     OSScreenPutFontEx(screen, 0, row, text);
 }
@@ -126,6 +140,8 @@ int main(int argc, char **argv) {
 
     LoadResult result;
     loadDataWin(&result);
+    int parsed = result.isForm ? parseGame() : 0;
+    (void) parsed;
 
     while (1) {
         ProcUIStatus procStatus = ProcUIProcessMessages(FALSE);

@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build RPX and WUHB
-        run: CPATH="$DEVKITPRO/wut/include" make -C wiiu-runner LD="$DEVKITPPC/bin/powerpc-eabi-gcc" LDFLAGS="-specs=$DEVKITPRO/wut/share/wut.specs" LIBPATHS="-L$DEVKITPRO/wut/lib" LIBS="-lwut"
+        run: CPATH="$DEVKITPRO/wut/include:$GITHUB_WORKSPACE/wiiu-runner/core:$GITHUB_WORKSPACE/wiiu-runner/core/stb/ds" make -C wiiu-runner LD="$DEVKITPPC/bin/powerpc-eabi-gcc" LDFLAGS="-specs=$DEVKITPRO/wut/share/wut.specs" LIBPATHS="-L$DEVKITPRO/wut/lib" LIBS="-lwut"
       - uses: actions/upload-artifact@v4
         with:
           name: cinnamon-wiiu-runner
