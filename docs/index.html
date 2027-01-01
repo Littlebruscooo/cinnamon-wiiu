@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinnamon Wii U Patcher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#111214; --panel:#1b1d21; --line:#33363d; --text:#e8e8e8; --dim:#9a9fa8; --yellow:#ffd23f; --red:#ff6b6b; --green:#7bd88f; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"Press Start 2P", monospace; font-size:12px; line-height:1.8; }
+  main { max-width:760px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:20px; margin:0 0 6px; color:var(--yellow); }
+  .sub { color:var(--dim); font-size:10px; margin-bottom:28px; }
+  fieldset { border:2px solid var(--line); background:var(--panel); padding:16px 18px; margin:0 0 18px; }
+  legend { color:var(--yellow); padding:0 8px; }
+  label { display:block; cursor:pointer; margin:6px 0; }
+  input[type=radio] { accent-color: var(--yellow); margin-right:8px; }
+  select, input[type=file] { font:inherit; font-size:11px; background:#0c0d0f; color:var(--text); border:2px solid var(--line); padding:8px; width:100%; }
+  .hint { color:var(--dim); font-size:10px; margin-top:8px; line-height:1.9; }
+  #folderInfo { white-space:pre-wrap; font-size:10px; color:var(--dim); margin-top:8px; }
+  .out { font-size:10px; color:var(--dim); }
+  .out b { color:var(--text); font-weight:normal; }
+  button#go { display:block; width:100%; margin:22px 0 10px; padding:18px; font:inherit; font-size:14px; background:var(--yellow); color:#111; border:0; cursor:pointer; }
+  button#go:disabled { cursor:not-allowed; opacity:.45; }
+  #status { border:2px solid var(--line); background:#0c0d0f; padding:12px 14px; min-height:64px; font-size:10px; white-space:pre-wrap; }
+  #status.err { border-color:var(--red); color:var(--red); }
+  #status.ok { border-color:var(--green); color:var(--green); }
+  #download { display:none; margin-top:12px; }
+  footer { margin-top:30px; color:var(--dim); font-size:9px; line-height:1.9; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CINNAMON WII U</h1>
+  <div class="sub">Creates a .wuhb file in this browser. Your game files are not uploaded anywhere.</div>
+
+  <fieldset>
+    <legend>1. Game</legend>
+    <label><input type="radio" name="game" value="UNDERTALE" checked> UNDERTALE</label>
+    <label><input type="radio" name="game" value="DELTARUNE"> DELTARUNE</label>
+    <label><input type="radio" name="game" value="Other"> Other GameMaker game</label>
+    <div id="chapterRow" style="display:none; margin-top:10px;">
+      <select id="chapter">
+        <option value="1">Chapter 1</option><option value="2">Chapter 2</option><option value="3">Chapter 3</option>
+        <option value="4">Chapter 4</option><option value="5">Chapter 5</option>
+      </select>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>2. Runner (.rpx)</legend>
+    <input type="file" id="runner" accept=".rpx">
+    <div class="hint">The Cinnamon Wii U runner, as an .rpx file. No official runner has been built yet.<br>
+    A test .rpx from this project's build can check packaging, but it will not run your game.</div>
+  </fieldset>
+
+  <fieldset>
+    <legend>3. Game folder</legend>
+    <input type="file" id="folder" webkitdirectory directory multiple>
+    <div class="hint">Select the folder that contains data.win and the game's other files.</div>
+    <div id="folderInfo"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>4. Output</legend>
+    <div class="out">File name: <b id="outName">Cinnamon-UNDERTALE.wuhb</b></div>
+    <div class="out">Platform: <b>Nintendo Wii U (Aroma)</b></div>
+  </fieldset>
+
+  <button id="go" disabled>CREATE .WUHB</button>
+  <div id="status">Loading packager...</div>
+  <a id="download" href="#">Download .wuhb</a>
+
+  <footer>Cinnamon Wii U is a fork of Cinnamon (Project Sunshine). Not affiliated with Nintendo, Toby Fox or Team Cherry.<br>
+  Packaging uses wuhbtool from devkitPro's wut-tools (GPLv2+), compiled to WebAssembly. Custom icon and splash images are not converted yet.</footer>
+</main>
+
+<script src="wuhb/wuhbtool.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const statusEl = $("status");
+  const go = $("go");
+  const download = $("download");
+  let packager = null;
+  let runnerFile = null;
+  let dataWinOk = false;
+  let folderFiles = [];
+
+  function setStatus(msg, kind) {
+    statusEl.textContent = msg;
+    statusEl.className = kind || "";
+  }
+
+  function selectedGame() {
+    return document.querySelector("input[name=game]:checked").value;
+  }
+
+  function outputName() {
+    const g = selectedGame();
+    if (g === "UNDERTALE") return "Cinnamon-UNDERTALE.wuhb";
+    if (g === "DELTARUNE") return `Cinnamon-DELTARUNE-Chapter-${$("chapter").value}.wuhb`;
+    return "Cinnamon-<game-name>.wuhb";
+  }
+
+  function appName() {
+    const g = selectedGame();
+    if (g === "UNDERTALE") return { name: "UNDERTALE", short: "UNDERTALE" };
+    if (g === "DELTARUNE") {
+      const c = $("chapter").value;
+      return { name: `DELTARUNE Chapter ${c}`, short: `DELTARUNE ${c}` };
+    }
+    return { name: "GameMaker game", short: "GameMaker" };
+  }
+
+  function updateButton() {
+    go.disabled = !(packager && runnerFile && dataWinOk);
+  }
+
+  function refresh() {
+    $("chapterRow").style.display = selectedGame() === "DELTARUNE" ? "block" : "none";
+    $("outName").textContent = outputName();
+    download.style.display = "none";
+  }
+
+  document.querySelectorAll("input[name=game]").forEach(r => r.addEventListener("change", refresh));
+  $("chapter").addEventListener("change", refresh);
+
+  // Load the packager WebAssembly module once the page's script has run.
+  window.createWuhbtool({ locateFile: (f) => "wuhb/" + f, print: () => {}, printErr: (s) => console.warn(s) })
+    .then((m) => {
+      packager = m;
+      setStatus("Packager ready. Select a runner (.rpx) and your game folder.");
+      updateButton();
+    })
+    .catch((e) => {
+      setStatus("The packager failed to load: " + e, "err");
+    });
+
+  $("runner").addEventListener("change", (event) => {
+    runnerFile = event.target.files[0] || null;
+    if (runnerFile && !runnerFile.name.toLowerCase().endsWith(".rpx")) {
+      setStatus("The runner must be an .rpx file.", "err");
+      runnerFile = null;
+    }
+    updateButton();
+  });
+
+  $("folder").addEventListener("change", async (event) => {
+    folderFiles = Array.from(event.target.files || []);
+    dataWinOk = false;
+    let total = 0;
+    folderFiles.forEach(f => total += f.size);
+
+    const rel = (f) => f.webkitRelativePath || f.name;
+    const top = folderFiles.length ? rel(folderFiles[0]).split("/")[0] : "";
+    const dataWin = folderFiles.find(f => {
+      const parts = rel(f).split("/");
+      return parts.length === 2 && parts[1].toLowerCase() === "data.win";
+    });
+
+    $("folderInfo").textContent = `${folderFiles.length} files in "${top}" (${(total / 1024 / 1024).toFixed(1)} MB)`;
+
+    if (!dataWin) {
+      setStatus("No data.win found directly inside this folder.", "err");
+      updateButton();
+      return;
+    }
+
+    const head = new Uint8Array(await dataWin.slice(0, 4).arrayBuffer());
+    if (String.fromCharCode(...head) !== "FORM") {
+      setStatus("data.win does not start with a GameMaker FORM header.", "err");
+      updateButton();
+      return;
+    }
+
+    dataWinOk = true;
+    setStatus("data.win found. Game-specific detection (chapter and profile) is not implemented yet, so the folder is packaged as-is.", "ok");
+    updateButton();
+  });
+
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    download.style.display = "none";
+    try {
+      setStatus("Copying files into the packager...");
+      const FS = packager.FS;
+      // Clear any earlier run.
+      for (const p of ["/runner", "/content", "/out.wuhb"]) {
+        try { FS.analyzePath(p).exists && (FS.isDir(FS.stat(p).mode) ? FS.rmdir(p) : FS.unlink(p)); } catch (_) {}
+      }
+      FS.mkdirTree("/runner");
+      FS.mkdirTree("/content");
+      FS.writeFile("/runner/root.rpx", new Uint8Array(await runnerFile.arrayBuffer()));
+
+      const rel = (f) => f.webkitRelativePath || f.name;
+      for (const f of folderFiles) {
+        const parts = rel(f).split("/").slice(1);
+        if (parts.length === 0) continue;
+        const dir = "/content" + (parts.length > 1 ? "/" + parts.slice(0, -1).join("/") : "");
+        FS.mkdirTree(dir);
+        FS.writeFile("/content/" + parts.join("/"), new Uint8Array(await f.arrayBuffer()));
+      }
+
+      setStatus("Packaging .wuhb...");
+      const app = appName();
+      const pkg = packager.cwrap("wuhb_package", "number", ["string", "string", "string", "string", "string", "string"]);
+      const rc = pkg("/runner/root.rpx", "/out.wuhb", "/content", app.name, app.short, "Cinnamon Wii U");
+      if (rc !== 0) {
+        setStatus(`Packaging failed (exit code ${rc}). No file was created.`, "err");
+        return;
+      }
+
+      const bytes = FS.readFile("/out.wuhb");
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+      download.href = url;
+      download.download = outputName().replace("<game-name>", app.name.replace(/\s+/g, "-"));
+      download.textContent = "Download " + download.download;
+      download.style.display = "inline-block";
+      setStatus(`Created ${download.download} (${(bytes.length / 1024 / 1024).toFixed(2)} MB).`, "ok");
+    } catch (e) {
+      setStatus("Packaging failed: " + e, "err");
+    } finally {
+      updateButton();
+    }
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
