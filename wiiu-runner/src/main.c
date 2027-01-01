@@ -91,17 +91,16 @@ static void loadDataWin(LoadResult* out) {
     fclose(f);
 }
 
+// Parsed game data, kept for the drawing and game code that comes next.
+static DataWin* gGame = NULL;
+
 // Parses the whole data.win with the upstream Cinnamon parser.
 static int parseGame(void) {
     DataWinParserOptions options;
     memset(&options, 0, sizeof(options));
     options.loadType = DATAWINLOADTYPE_LOAD_IN_MEMORY_AHEAD_OF_TIME;
-    DataWin* dw = DataWin_parse(DATA_WIN_PATH, options);
-    if (!dw) {
-        return 0;
-    }
-    DataWin_free(dw);
-    return 1;
+    gGame = DataWin_parse(DATA_WIN_PATH, options);
+    return gGame != NULL;
 }
 
 static void putLine(OSScreenID screen, uint32_t row, const char* text) {
@@ -117,6 +116,18 @@ static void drawScreen(OSScreenID screen, const LoadResult* r) {
 
     if (r->error[0]) {
         putLine(screen, 3, r->error);
+    }
+    if (gGame) {
+        snprintf(line, sizeof(line), "GameMaker %u.%u.%u.%u",
+                 (unsigned) gGame->gen8.major, (unsigned) gGame->gen8.minor,
+                 (unsigned) gGame->gen8.release, (unsigned) gGame->gen8.build);
+        putLine(screen, 4, line);
+        snprintf(line, sizeof(line), "rooms %u  objects %u  sprites %u",
+                 (unsigned) gGame->room.count, (unsigned) gGame->objt.count, (unsigned) gGame->sprt.count);
+        putLine(screen, 20, line);
+        snprintf(line, sizeof(line), "textures %u  audio %u",
+                 (unsigned) gGame->txtr.count, (unsigned) gGame->audo.count);
+        putLine(screen, 18, line);
     }
     if (r->isForm) {
         snprintf(line, sizeof(line), "size: %u bytes  FORM: %u", (unsigned) r->fileSize, (unsigned) r->formSize);
