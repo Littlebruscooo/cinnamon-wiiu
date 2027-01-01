@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build RPX and WUHB
-        run: CPATH="$DEVKITPRO/wut/include" make -C wiiu-hello LD="$DEVKITPPC/bin/powerpc-eabi-gcc"
+        run: CPATH="$DEVKITPRO/wut/include" make -C wiiu-hello LD="$DEVKITPPC/bin/powerpc-eabi-gcc" LDFLAGS="-specs=$DEVKITPRO/wut/share/wut.specs" LIBS="-lcoreinit"
       - name: Show outputs
         run: ls -la wiiu-hello/*.rpx wiiu-hello/*.wuhb
       - uses: actions/upload-artifact@v4
