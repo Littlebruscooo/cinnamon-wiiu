@@ -16,7 +16,4 @@ all: $(TARGET).wuhb
 
 $(TARGET).elf: $(OFILES)
 
-%.o: %.c
-	$(CC) $(CFLAGS) -I$(DEVKITPRO)/wut/include -c $< -o $@
-
 include $(DEVKITPRO)/wut/share/wut_rules

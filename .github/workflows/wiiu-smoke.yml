@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build RPX and WUHB
-        run: make -C wiiu-hello
+        run: CPATH="$DEVKITPRO/wut/include" make -C wiiu-hello
       - name: Show outputs
         run: ls -la wiiu-hello/*.rpx wiiu-hello/*.wuhb
       - uses: actions/upload-artifact@v4
